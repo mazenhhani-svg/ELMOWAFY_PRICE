@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>شركة الموافي — نظام إدارة واستعلام الأسعار</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/html5-qrcode" defer></script>
+</head>
+<body data-theme="light">
+  <div class="app-shell">
+    <!-- الشريط العلوي -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">◈</div>
+        <div>
+          <h1>شركة الموافي (أدوات منزلية)</h1>
+          <p>نظام الاستعلام عن الاصناف و الاسعار</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="apiStatus" class="status-pill status-idle" title="حالة الاتصال بالخادم">
+          <span class="dot"></span>
+          <span>جاهز للربط</span>
+        </div>
+        <button id="themeToggleBtn" class="icon-btn" type="button" title="تبديل المظهر">🌓</button>
+        <button id="toggleScannerBtn" class="btn btn-primary" type="button">مسح الباركود</button>
+      </div>
+    </header>
+
+    <!-- شريط التنقل الداخلي -->
+    <nav class="tabs" aria-label="أقسام النظام">
+      <button class="tab-btn active" data-tab="lookup" type="button">الاستعلام والتعديل</button>
+      <button class="tab-btn" data-tab="add" type="button">إضافة صنف جديد</button>
+      <button class="tab-btn" data-tab="settings" type="button">إعدادات الربط والكاش</button>
+    </nav>
+
+    <main class="workspace">
+      <!-- قسم الكاميرا -->
+      <section id="scannerSection" class="panel scanner-panel hidden">
+        <div class="panel-head">
+          <div>
+            <h2>ماسح الباركود المباشر</h2>
+            <p class="muted">يدعم EAN-13 / Code-128 وكاميرا الهاتف الخلفية</p>
+          </div>
+          <button id="closeScannerBtn" class="btn btn-ghost" type="button">إغلاق الكاميرا</button>
+        </div>
+        <div id="qr-reader" class="qr-box"></div>
+      </section>
+
+      <!-- تبويب 1: الاستعلام والتعديل -->
+      <div id="tab-lookup" class="tab-panel active">
+        <section class="panel search-panel">
+          <form id="searchForm" class="search-bar">
+            <input
+              id="searchInput"
+              type="search"
+              inputmode="search"
+              enterkeyhint="search"
+              placeholder="امسح الباركود (USB/كاميرا) أو اكتب اسم الصنف..."
+              autocomplete="off"
+              required
+            />
+            <button type="button" id="clearSearchBtn" class="btn btn-ghost" title="مسح">✕</button>
+            <button type="submit" class="btn btn-primary">استعلام</button>
+          </form>
+
+          <div class="quick-strip">
+            <span class="muted">آخر عمليات البحث:</span>
+            <div id="recentSearches" class="chips"></div>
+          </div>
+        </section>
+
+        <!-- مؤشرات سريعة -->
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">السعر المعروض</span>
+            <strong id="kpiPrice" class="kpi-value">—</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">حالة الكاش المحلي</span>
+            <strong id="kpiCache" class="kpi-value">غير نشط</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">عدد التعديلات المسجلة</span>
+            <strong id="kpiHistoryCount" class="kpi-value">—</strong>
+          </div>
+        </section>
+
+        <div class="lookup-grid">
+          <!-- نتائج البحث المتعددة -->
+          <section id="resultsSection" class="panel hidden">
+            <div class="panel-head">
+              <h2>النتائج المطابقة</h2>
+              <span id="resultsCount" class="badge">0</span>
+            </div>
+            <div id="resultsList" class="results-list"></div>
+          </section>
+
+          <!-- بطاقة الصنف الرئيسية -->
+          <section id="productCard" class="panel product-panel hidden">
+            <div class="product-header">
+              <div>
+                <div class="sku-row">
+                  <span class="sku-badge" id="productBarcode"></span>
+                  <button id="copyBarcodeBtn" class="mini-btn" type="button">نسخ الكود</button>
+                </div>
+                <h2 id="productName" class="product-title"></h2>
+                <p class="muted">آخر تحديث: <span id="productUpdated"></span></p>
+              </div>
+
+              <div class="latest-price-box">
+                <span class="caption">السعر الأخير المعتمد</span>
+                <div id="productPrice" class="latest-price"></div>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <button id="openEditPriceBtn" class="btn btn-amber" type="button">✏️ تعديل السعر</button>
+              <button id="toggleHistoryBtn" class="btn btn-secondary" type="button">📜 سجل التعديلات</button>
+              <button id="refreshProductBtn" class="btn btn-ghost" type="button">↻ تحديث مباشر</button>
+            </div>
+
+            <div id="historyBox" class="history-section hidden">
+              <div class="history-head">
+                <h3>سجل تغييرات السعر</h3>
+                <span class="muted">الأحدث أولاً</span>
+              </div>
+              <div id="historyList" class="history-list"></div>
+            </div>
+          </section>
+
+          <!-- حالة فارغة احترافية -->
+          <section id="emptyState" class="panel empty-state">
+            <div class="empty-icon">📦</div>
+            <h2>ابدأ بالاستعلام عن صنف</h2>
+            <p class="muted">استخدم شريط البحث العلوي، أو قارئ الباركود الـ USB، أو فعّل الكاميرا لعرض السعر الأخير وإدارة سجل التعديلات.</p>
+          </section>
+        </div>
+      </div>
+
+      <!-- تبويب 2: إضافة صنف جديد -->
+      <div id="tab-add" class="tab-panel">
+        <section class="panel form-panel">
+          <div class="panel-head">
+            <div>
+              <h2>إضافة صنف جديد إلى قاعدة البيانات</h2>
+              <p class="muted">سيتم تسجيل الصنف مباشرة في ورقة Products</p>
+            </div>
+          </div>
+          <form id="addProductForm" class="grid-form">
+            <label>
+              كود الباركود
+              <input id="newBarcode" type="text" inputmode="numeric" required placeholder="مثال: 6223001234567" />
+            </label>
+            <label>
+              اسم الصنف
+              <input id="newName" type="text" required placeholder="مثال: طقم حلل جرانيت 7 قطع" />
+            </label>
+            <label>
+              السعر الابتدائي
+              <input id="newPrice" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" />
+            </label>
+            <label>
+              رمز الأمان (PIN)
+              <input id="newPin" type="password" inputmode="numeric" required placeholder="أدخل رمز PIN" />
+            </label>
+            <div class="form-actions full-span">
+              <button type="submit" class="btn btn-primary">حفظ الصنف</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <!-- تبويب 3: الإعدادات -->
+      <div id="tab-settings" class="tab-panel">
+        <section class="panel form-panel">
+          <div class="panel-head">
+            <div>
+              <h2>إعدادات الربط والأداء</h2>
+              <p class="muted">تُحفظ محلياً في المتصفح لتسهيل التبديل بين البيئات</p>
+            </div>
+          </div>
+          <form id="settingsForm" class="grid-form">
+            <label class="full-span">
+              رابط Google Apps Script Web App (/exec)
+              <input id="settingApiUrl" type="url" required />
+            </label>
+            <label>
+              رمز العملة
+              <input id="settingCurrency" type="text" required />
+            </label>
+            <label>
+              مدة الكاش (بالدقائق)
+              <input id="settingCacheTtl" type="number" inputmode="numeric" min="0" max="120" required />
+            </label>
+            <div class="form-actions full-span">
+              <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
+              <button type="button" id="testApiBtn" class="btn btn-secondary">اختبار الاتصال</button>
+              <button type="button" id="clearCacheBtn" class="btn btn-ghost">تفريغ الكاش</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- نافذة تعديل السعر -->
+  <div id="editModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card panel">
+      <div class="panel-head">
+        <div>
+          <h2>تعديل سعر الصنف</h2>
+          <p class="muted" id="modalProductMeta"></p>
+        </div>
+        <button id="closeModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+
+      <form id="editPriceForm" class="stack-form">
+        <div class="price-compare">
+          <div>
+            <span class="caption">السعر الحالي</span>
+            <strong id="modalOldPrice">—</strong>
+          </div>
+          <div>
+            <span class="caption">نسبة التغير</span>
+            <strong id="modalDelta">0.0%</strong>
+          </div>
+        </div>
+
+        <label>
+          السعر الجديد
+          <input id="modalNewPrice" type="number" inputmode="decimal" step="0.01" min="0" required />
+        </label>
+        <label>
+          سبب / ملاحظة التعديل
+          <input id="modalNote" type="text" placeholder="مثال: تحديث سعر المورد" />
+        </label>
+        <label>
+          رمز الأمان (PIN)
+          <input id="modalPin" type="password" inputmode="numeric" required />
+        </label>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">اعتماد وحفظ السجل</button>
+          <button type="button" id="cancelModalBtn" class="btn btn-ghost">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- حاوية الإشعارات -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="api.js"></script>
+  <script src="scanner.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
